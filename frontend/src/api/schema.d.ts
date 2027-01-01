@@ -53,17 +53,17 @@ export interface components {
     schemas: {
         VenueRequest: {
             name: string;
-            address?: string;
+            address?: string | null;
             timeZone: string;
         };
         VenueResponse: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
-            address?: string;
-            timeZone?: string;
+            id: number;
+            name: string;
+            address: string | null;
+            timeZone: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
     };
     responses: never;

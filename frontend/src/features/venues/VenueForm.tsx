@@ -12,7 +12,7 @@ import {
 import { ApiError } from "../../api/client";
 
 import { venueSchema } from "./venueSchema";
-import type { VenueFormValues } from "./venueSchema";
+import type { VenueFormResult, VenueFormValues } from "./venueSchema";
 import type { VenueResponse } from "./venueApi";
 
 import { useCreateVenue, useUpdateVenue } from "./venueQueries";
@@ -38,7 +38,7 @@ export default function VenueForm({
     control,
     setError,
     formState: { errors },
-  } = useForm<VenueFormValues>({
+  } = useForm<VenueFormValues, unknown, VenueFormResult>({
     resolver: zodResolver(venueSchema),
     defaultValues: {
       name: venue?.name ?? "",
@@ -90,19 +90,10 @@ export default function VenueForm({
     });
   };
 
-  const onSubmit = (data: VenueFormValues) => {
+  const onSubmit = (data: VenueFormResult) => {
     if (!venue) {
       createVenueMutation.mutate(data, { onSuccess, onError: handleApiError });
     } else {
-      if (venue.id === undefined) {
-        setError("root", {
-          type: "manual",
-          message: "Venue ID is missing.",
-        });
-
-        return;
-      }
-
       updateVenueMutation.mutate(
         { id: venue.id, body: data },
         { onSuccess, onError: handleApiError },

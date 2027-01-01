@@ -152,6 +152,14 @@ class VenueApiTest {
     }
 
     @Test
+    void storesBlankAddressAsNull() {
+        assertThat(post("""
+                {"name": "Central", "address": "  ", "timeZone": "Europe/Kyiv"}"""))
+                .hasStatus(201)
+                .bodyJson().extractingPath("$.address").isNull();
+    }
+
+    @Test
     void answers409WhenSameNameIsCreatedConcurrently() throws Exception {
         int requests = 8;
         CountDownLatch start = new CountDownLatch(1);
@@ -197,6 +205,19 @@ class VenueApiTest {
         }
 
         assertThat(statuses).containsOnly(200, 409).containsOnlyOnce(200);
+    }
+
+    @Test
+    void describesRequiredAndNullableFieldsInOpenApi() {
+        MvcTestResult docs = mvc.get().uri("/v3/api-docs").exchange();
+
+        assertThat(docs).hasStatusOk();
+        assertThat(docs).bodyJson().extractingPath("$.components.schemas.VenueResponse.required").asArray()
+                .containsExactlyInAnyOrder("id", "name", "address", "timeZone", "createdAt");
+        assertThat(docs).bodyJson().extractingPath("$.components.schemas.VenueResponse.properties.address.type").asArray()
+                .containsExactlyInAnyOrder("string", "null");
+        assertThat(docs).bodyJson().extractingPath("$.components.schemas.VenueRequest.properties.address.type").asArray()
+                .containsExactlyInAnyOrder("string", "null");
     }
 
     private Long save(String name) {

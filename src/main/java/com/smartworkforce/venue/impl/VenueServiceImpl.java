@@ -42,7 +42,7 @@ public class VenueServiceImpl implements VenueService {
             throw new VenueAlreadyExistsException(name);
         }
 
-        Venue venue = new Venue(name, venueRequest.address(), ZoneId.of(venueRequest.timeZone()));
+        Venue venue = new Venue(name, blankToNull(venueRequest.address()), ZoneId.of(venueRequest.timeZone()));
         return venueMapper.toResponse(saveWithUniqueName(venue));
     }
 
@@ -56,7 +56,7 @@ public class VenueServiceImpl implements VenueService {
             throw new VenueAlreadyExistsException(name);
         }
 
-        venue.update(name, venueRequest.address(), ZoneId.of(venueRequest.timeZone()));
+        venue.update(name, blankToNull(venueRequest.address()), ZoneId.of(venueRequest.timeZone()));
         return venueMapper.toResponse(saveWithUniqueName(venue));
     }
 
@@ -74,6 +74,10 @@ public class VenueServiceImpl implements VenueService {
         } catch (DataIntegrityViolationException e) {
             throw new VenueAlreadyExistsException(venue.getName());
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private Venue findVenue(Long venueId) {

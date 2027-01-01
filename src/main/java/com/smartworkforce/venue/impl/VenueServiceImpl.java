@@ -6,6 +6,7 @@ import com.smartworkforce.venue.dto.VenueResponse;
 import com.smartworkforce.venue.exception.VenueAlreadyExistsException;
 import com.smartworkforce.venue.exception.VenueNotFoundException;
 import lombok.AllArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +43,7 @@ public class VenueServiceImpl implements VenueService {
         }
 
         Venue venue = new Venue(name, venueRequest.address(), ZoneId.of(venueRequest.timeZone()));
-        return venueMapper.toResponse(venueRepository.save(venue));
+        return venueMapper.toResponse(saveWithUniqueName(venue));
     }
 
     @Override
@@ -56,13 +57,23 @@ public class VenueServiceImpl implements VenueService {
         }
 
         venue.update(name, venueRequest.address(), ZoneId.of(venueRequest.timeZone()));
-        return venueMapper.toResponse(venue);
+        return venueMapper.toResponse(saveWithUniqueName(venue));
     }
 
     @Override
     @Transactional
     public void deleteVenue(Long venueId) {
         venueRepository.delete(findVenue(venueId));
+    }
+
+    // A concurrent request can take the name after the existsByName check,
+    // so flush here and let the unique constraint have the final say
+    private Venue saveWithUniqueName(Venue venue) {
+        try {
+            return venueRepository.saveAndFlush(venue);
+        } catch (DataIntegrityViolationException e) {
+            throw new VenueAlreadyExistsException(venue.getName());
+        }
     }
 
     private Venue findVenue(Long venueId) {

@@ -12,6 +12,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -143,6 +149,54 @@ class VenueApiTest {
                 {"name": "Central", "timeZone": "Europe/Atlantis"}"""))
                 .hasStatus(400)
                 .bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("timeZone");
+    }
+
+    @Test
+    void answers409WhenSameNameIsCreatedConcurrently() throws Exception {
+        int requests = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        List<Integer> statuses = new ArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(requests)) {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return post("""
+                            {"name": "Central", "timeZone": "Europe/Kyiv"}""").getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+        }
+
+        assertThat(statuses).containsOnly(201, 409).containsOnlyOnce(201);
+    }
+
+    @Test
+    void answers409WhenVenuesAreRenamedToSameNameConcurrently() throws Exception {
+        List<Long> ids = List.of(save("A"), save("B"), save("C"), save("D"), save("E"), save("F"));
+        CountDownLatch start = new CountDownLatch(1);
+        List<Integer> statuses = new ArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(ids.size())) {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (Long id : ids) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return put(id, """
+                            {"name": "Central", "timeZone": "Europe/Kyiv"}""").getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+        }
+
+        assertThat(statuses).containsOnly(200, 409).containsOnlyOnce(200);
     }
 
     private Long save(String name) {

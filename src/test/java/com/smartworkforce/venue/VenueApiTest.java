@@ -137,6 +137,14 @@ class VenueApiTest {
                 .containsOnlyKeys("name", "address", "timeZone");
     }
 
+    @Test
+    void reportsUnknownTimeZoneOnItsField() {
+        assertThat(post("""
+                {"name": "Central", "timeZone": "Europe/Atlantis"}"""))
+                .hasStatus(400)
+                .bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("timeZone");
+    }
+
     private Long save(String name) {
         return venueRepository.save(new Venue(name, null, KYIV)).getId();
     }
